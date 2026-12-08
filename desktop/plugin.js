@@ -85,7 +85,7 @@ const MESSAGES = {
     'error.noAnswerText': 'Hermes finished, but sent no answer text and none was stored for the run. Try asking again.',
     'error.reported': 'Hermes reported an error.',
     'error.timedOut': 'timed out',
-    'export.backendDown': "Whiteboard's backend isn't running. Switch the Whiteboard plugin on in Capabilities > Plugins, then try again.",
+    'export.backendDown': "Whiteboard's backend isn't running. Switch the Whiteboard plugin on in Hermes Market > Plugins (Capabilities > Plugins in the classic interface), then try again.",
     'export.clipboardUnavailable': 'The clipboard is unavailable in this shell.',
     'export.copiedMarkdown': 'Copied the board as Markdown',
     'export.copiedTable': 'Copied as a table. Paste it into Hermes Sheets or any spreadsheet.',
@@ -103,7 +103,7 @@ const MESSAGES = {
     'handoff.theLinkedChat': 'the linked chat',
     'kanban.backendDown': "Whiteboard's backend isn't running, so it cannot reach Kanban.",
     'kanban.backendOld': 'Whiteboard was updated, but its backend is still the older version, so it cannot reach Kanban yet. Restart the Hermes gateway to finish the update.',
-    'kanban.backendProfile': "Whiteboard's backend isn't running in this Hermes profile, so it cannot reach Kanban. Install Whiteboard for this profile and switch it on in Capabilities > Plugins.",
+    'kanban.backendProfile': "Whiteboard's backend isn't running in this Hermes profile, so it cannot reach Kanban. Install Whiteboard for this profile and switch it on in Hermes Market > Plugins (Capabilities > Plugins in the classic interface).",
     'kanban.noAnswer': 'Kanban did not answer. Quit Hermes Desktop and open it again, then try once more.',
     'kanban.noCards': 'That Kanban board has no cards to lay out.',
     'kanban.notFromKanban': 'This board was not made from Kanban.',
@@ -162,7 +162,7 @@ const MESSAGES = {
     'run.tellChat': 'tell the chat',
     'settings.askedInChat': 'Asked in chat',
     'settings.askingModels': 'Asking Hermes which models you have...',
-    'settings.chatToolsMissing': "Whiteboard's chat tools aren't running in this Hermes profile. Hermes installs and switches on plugins for each profile separately, so install Whiteboard for this profile too and switch it on in Capabilities > Plugins. The board itself works without them.",
+    'settings.chatToolsMissing': "Whiteboard's chat tools aren't running in this Hermes profile. Hermes installs and switches on plugins for each profile separately, so install Whiteboard for this profile too and switch it on in Hermes Market > Plugins (Capabilities > Plugins in the classic interface). The board itself works without them.",
     'settings.modelsIntro': 'These are the models you are signed in to in Hermes. Each one is billed by its own provider. If Hermes cannot use a model you picked, the run stops and says so.',
     'settings.shareBody': 'Off until you turn it on. When on, any Hermes chat can read your boards and suggest changes, which wait here for you. A copy of each board is kept in the plugin data of the Hermes profile you are in. Turning it off deletes the copies, in each other profile the next time you open Hermes on it.',
     'settings.shareTitle': 'Chats can read my boards',
@@ -645,7 +645,7 @@ const MESSAGES = {
     'error.noAnswerText': 'Hermes a terminé, mais n’a envoyé aucun texte de réponse et rien n’a été enregistré pour cette exécution. Réessayez.',
     'error.reported': 'Hermes a signalé une erreur.',
     'error.timedOut': 'délai dépassé',
-    'export.backendDown': 'Le backend du tableau blanc ne tourne pas. Activez le plugin Whiteboard dans Capacités > Plugins, puis réessayez.',
+    'export.backendDown': 'Le backend du tableau blanc ne tourne pas. Activez le plugin Whiteboard dans Hermes Market > Plugins (Capacités > Plugins dans l\'interface classique), puis réessayez.',
     'export.clipboardUnavailable': 'Le presse-papiers n’est pas disponible dans cet environnement.',
     'export.copiedMarkdown': 'Tableau copié en Markdown',
     'export.copiedTable': 'Copié en tableau. Collez-le dans Hermes Sheets ou n’importe quel tableur.',
@@ -663,7 +663,7 @@ const MESSAGES = {
     'handoff.theLinkedChat': 'la conversation liée',
     'kanban.backendDown': 'Le backend du tableau blanc ne tourne pas, il ne peut donc pas joindre Kanban.',
     'kanban.backendOld': 'Le tableau blanc a été mis à jour, mais son backend est encore sur l’ancienne version et ne peut pas encore joindre Kanban. Redémarrez la passerelle Hermes pour terminer la mise à jour.',
-    'kanban.backendProfile': 'Le backend du tableau blanc ne tourne pas dans ce profil Hermes, il ne peut donc pas joindre Kanban. Installez Whiteboard pour ce profil et activez-le dans Capacités > Plugins.',
+    'kanban.backendProfile': 'Le backend du tableau blanc ne tourne pas dans ce profil Hermes, il ne peut donc pas joindre Kanban. Installez Whiteboard pour ce profil et activez-le dans Hermes Market > Plugins (Capacités > Plugins dans l\'interface classique).',
     'kanban.noAnswer': 'Kanban n’a pas répondu. Quittez Hermes Desktop, rouvrez-le, puis réessayez.',
     'kanban.noCards': 'Ce tableau Kanban n’a aucune carte à disposer.',
     'kanban.notFromKanban': 'Ce tableau n’a pas été créé depuis Kanban.',
@@ -715,7 +715,7 @@ const MESSAGES = {
     'run.tellChat': 'prévenir la conversation',
     'settings.askedInChat': 'Demandé en conversation',
     'settings.askingModels': 'Recherche de vos modèles dans Hermes...',
-    'settings.chatToolsMissing': 'Les outils de conversation du tableau blanc ne tournent pas dans ce profil Hermes. Hermes installe et active les plugins séparément pour chaque profil : installez Whiteboard pour ce profil aussi et activez-le dans Capacités > Plugins. Le tableau lui-même fonctionne sans eux.',
+    'settings.chatToolsMissing': 'Les outils de conversation du tableau blanc ne tournent pas dans ce profil Hermes. Hermes installe et active les plugins séparément pour chaque profil : installez Whiteboard pour ce profil aussi et activez-le dans Hermes Market > Plugins (Capacités > Plugins dans l\'interface classique). Le tableau lui-même fonctionne sans eux.',
     'settings.modelsIntro': 'Voici les modèles auxquels vous êtes connecté dans Hermes. Chacun est facturé par son propre fournisseur. Si Hermes ne peut pas utiliser un modèle choisi, l’exécution s’arrête et l’indique.',
     'settings.shareBody': 'Désactivé jusqu’à ce que vous l’activiez. Une fois activé, toute conversation Hermes peut lire vos tableaux et proposer des changements, qui attendent ici votre accord. Une copie de chaque tableau est conservée dans les données du plugin du profil Hermes courant. Le désactiver supprime ces copies, et celles des autres profils la prochaine fois que vous ouvrez Hermes dessus.',
     'settings.shareTitle': 'Les conversations peuvent lire mes tableaux',
@@ -760,7 +760,7 @@ const MESSAGES = {
     'error.noAnswerText': 'Hermes 已完成，但没有返回回答文本，本次运行也没有保存任何内容。请再试一次。',
     'error.reported': 'Hermes 报告了一个错误。',
     'error.timedOut': '超时',
-    'export.backendDown': "白板的后端未运行。请在 Capabilities > Plugins 中开启 Whiteboard 插件后重试。",
+    'export.backendDown': "白板的后端未运行。请在 Hermes Market > Plugins（经典界面为 Capabilities > Plugins）中开启 Whiteboard 插件后重试。",
     'export.clipboardUnavailable': '此 shell 中无法使用剪贴板。',
     'export.copiedMarkdown': '已把白板复制为 Markdown',
     'export.copiedTable': '已复制为表格。粘贴到 Hermes Sheets 或任意表格软件即可。',
@@ -778,7 +778,7 @@ const MESSAGES = {
     'handoff.theLinkedChat': '已关联的会话',
     'kanban.backendDown': "白板的后端未运行，因此无法连接看板。",
     'kanban.backendOld': '白板已更新，但其后端仍是旧版本，暂时无法连接看板。请重启 Hermes 网关以完成更新。',
-    'kanban.backendProfile': "白板的后端未在此 Hermes 配置文件中运行，因此无法连接看板。请为该配置文件安装 Whiteboard，并在 Capabilities > Plugins 中开启。",
+    'kanban.backendProfile': "白板的后端未在此 Hermes 配置文件中运行，因此无法连接看板。请为该配置文件安装 Whiteboard，并在 Hermes Market > Plugins（经典界面为 Capabilities > Plugins）中开启。",
     'kanban.noAnswer': '看板没有响应。请退出 Hermes Desktop 后重新打开，再试一次。',
     'kanban.noCards': '该看板没有可排布的卡片。',
     'kanban.notFromKanban': '此白板不是由看板生成的。',
@@ -837,7 +837,7 @@ const MESSAGES = {
     'run.tellChat': '告知会话',
     'settings.askedInChat': '已在会话中询问',
     'settings.askingModels': '正在向 Hermes 询问你有哪些模型…',
-    'settings.chatToolsMissing': "白板的会话工具未在此 Hermes 配置文件中运行。Hermes 会为每个配置文件分别安装并开启插件，因此请为该配置文件也安装 Whiteboard，并在 Capabilities > Plugins 中开启。白板本身不依赖这些工具。",
+    'settings.chatToolsMissing': "白板的会话工具未在此 Hermes 配置文件中运行。Hermes 会为每个配置文件分别安装并开启插件，因此请为该配置文件也安装 Whiteboard，并在 Hermes Market > Plugins（经典界面为 Capabilities > Plugins）中开启。白板本身不依赖这些工具。",
     'settings.modelsIntro': '这些是你在 Hermes 中已登录的模型，各自由其所属服务商计费。如果 Hermes 无法使用你选择的模型，运行会停止并说明原因。',
     'settings.shareBody': '默认关闭，开启后任何 Hermes 会话都能读取你的白板并提出修改建议，建议会在此等待你处理。每块白板的副本保存在你当前所在 Hermes 配置文件的插件数据中。关闭后会删除这些副本，其他配置文件则在你下次在其上打开 Hermes 时删除。',
     'settings.shareTitle': '会话可以读取我的白板',
@@ -5428,12 +5428,31 @@ async function copyBoard(kind = 'md') {
 // board as a gold winged cursor.
 // ---------------------------------------------------------------------------
 
-const DISPLAY = "'Collapse', var(--font-sans, system-ui), serif"
+// Hermes no longer bundles Collapse; the redesign's display face (Oswald) stands in.
+const DISPLAY = "'Collapse', var(--portal-font-display, var(--font-sans, system-ui)), serif"
 
 const CSS = `
-.wb-page { --wb-line: hsl(232 26% 17%); position: relative; display: flex; height: 100%; min-height: 0; flex-direction: column; overflow: hidden; color: var(--ui-text-primary); }
+.wb-page { --wb-line: hsl(232 26% 17%); position: relative; display: flex; height: 100%; min-height: 0; flex-direction: column; overflow: hidden; color: var(--ui-text-primary); container: wb-page / inline-size; }
 .wb-top { position: relative; z-index: 6; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border-bottom: 1px solid var(--ui-stroke-secondary); background: var(--ui-surface-background); }
 .wb-top .wb-grow { flex: 1; }
+/* In a narrow pane the board's name gives way first, then the labels (the
+   buttons keep their icon, badge and tooltip); buttons never squash or clip. */
+.wb-top > * { flex-shrink: 0; }
+.wb-top > .wb-title { flex-shrink: 1; min-width: 44px; }
+.wb-top > .wb-btn.wb-linked { flex-shrink: 1; min-width: 36px; }
+.wb-top > .wb-run { flex-shrink: 1; min-width: 0; }
+.wb-run > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wb-btn.wb-suggest.wb-active-soft { background: color-mix(in srgb, var(--ui-text-primary) 8%, transparent); color: var(--ui-text-primary); }
+@container wb-page (max-width: 819.98px) {
+  .wb-top .wb-btn.wb-gold .wb-btn-label, .wb-top .wb-btn.wb-linked .wb-btn-label { display: none; }
+  .wb-top .wb-btn.wb-gold { width: 28px; padding: 0; justify-content: center; }
+  .wb-top .wb-btn.wb-linked { padding: 0 7px; }
+}
+@container wb-page (max-width: 679.98px) {
+  .wb-top { gap: 6px; padding: 0 8px; }
+  .wb-top .wb-btn .wb-btn-label { display: none; }
+  .wb-top .wb-btn.wb-go, .wb-top .wb-btn.wb-suggest, .wb-top .wb-btn.wb-drift { padding: 0 7px; }
+}
 .wb-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 360px; padding: 4px 8px; border-radius: 8px; font: 500 13px var(--font-sans, system-ui); color: var(--ui-text-primary); background: transparent; border: 0; cursor: pointer; }
 .wb-title:hover { background: var(--ui-control-hover-background, color-mix(in srgb, var(--ui-text-primary) 6%, transparent)); }
 .wb-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5513,6 +5532,11 @@ const CSS = `
 .wb-chip.wb-act { background: hsl(${HERMES_HUE} 90% 55% / .3); color: hsl(30 60% 22%); }
 .wb-hand { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 99px; border: 1px solid hsl(30 40% 25% / .25); background: hsl(40 60% 99% / .9); color: ${INK}; font: 600 11px var(--font-sans, system-ui); cursor: pointer; opacity: 0; transform: translateY(3px); transition: opacity .15s, transform .15s; }
 .wb-item:hover .wb-hand, .wb-selected .wb-hand, .wb-hand.wb-show { opacity: 1; transform: none; }
+/* While the Hand to Hermes button shows for good (an action note) or on a
+   selected note, chips other than the Action mark (owner, due date, Kanban
+   status) sit above it instead of under it. */
+.wb-note:has(> .wb-hand.wb-show):has(> .wb-meta > :not(.wb-act)),
+.wb-selected .wb-note:has(> .wb-hand):has(> .wb-meta > :not(.wb-act)) { padding-bottom: 34px; gap: 3px; }
 .wb-hand:hover { background: hsl(${HERMES_HUE} 95% 62%); border-color: hsl(${HERMES_HUE} 70% 40% / .5); }
 .wb-hand svg { width: 13px; height: 13px; }
 .wb-work { position: absolute; left: 10px; right: 10px; bottom: 9px; display: flex; align-items: center; gap: 6px; font: 500 11px var(--font-sans, system-ui); color: hsl(232 20% 30%); }
@@ -5586,9 +5610,23 @@ const CSS = `
 .wb-swatch { width: 18px; height: 18px; margin: 3px auto; border-radius: 99px; border: 1px solid hsl(30 20% 30% / .25); cursor: pointer; }
 .wb-zoom { position: absolute; z-index: 5; right: 14px; bottom: 16px; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--ui-surface-background); border: 1px solid var(--ui-stroke-secondary); }
 .wb-zoom span { min-width: 42px; text-align: center; font: 500 11px var(--font-sans, system-ui); color: var(--ui-text-secondary); }
-.wb-compose { position: absolute; z-index: 7; left: 50%; bottom: 18px; width: min(640px, calc(100% - 300px)); transform: translateX(-50%); border-radius: 18px; background: var(--ui-surface-background); border: 1px solid var(--ui-stroke-secondary); box-shadow: 0 22px 44px -26px hsl(230 30% 10% / .55); padding: 10px 10px 8px 14px; }
-.wb-with-panel .wb-compose { left: calc(50% - 170px); width: min(640px, calc(100% - 640px)); }
+.wb-compose { position: absolute; z-index: 7; left: 50%; bottom: 18px; width: min(640px, calc(100% - 360px)); transform: translateX(-50%); border-radius: 18px; background: var(--ui-surface-background); border: 1px solid var(--ui-stroke-secondary); box-shadow: 0 22px 44px -26px hsl(230 30% 10% / .55); padding: 10px 10px 8px 14px; }
+.wb-with-panel .wb-compose { left: calc(50% - 170px); width: min(640px, calc(100% - 700px)); }
 .wb-with-panel .wb-zoom { right: 354px; }
+/* Too narrow for the composer between the zoom and the tools: it takes the
+   width it has and the zoom moves to the top corner. With the suggestions open
+   it keeps to the left of them, and in the narrowest panes they cover the board. */
+@container wb-page (max-width: 719.98px) {
+  .wb-compose { left: 12px; right: 12px; width: auto; transform: none; }
+  .wb-zoom { top: 12px; bottom: auto; right: 12px; }
+}
+@container wb-page (max-width: 1059.98px) {
+  .wb-with-panel .wb-compose { left: 12px; right: 352px; width: auto; transform: none; }
+  .wb-with-panel .wb-zoom { top: 12px; bottom: auto; }
+}
+@container wb-page (max-width: 719.98px) {
+  .wb-with-panel .wb-panel { left: 10px; width: auto; }
+}
 .wb-compose-row { display: flex; align-items: flex-end; gap: 8px; }
 .wb-compose textarea { flex: 1; min-height: 22px; max-height: 120px; border: 0; outline: 0; resize: none; background: transparent; color: var(--ui-text-primary); font: 14px/1.45 var(--font-sans, system-ui); padding: 4px 0; }
 .wb-compose textarea::placeholder { color: var(--ui-text-quaternary); }
@@ -5617,7 +5655,7 @@ const CSS = `
 .wb-pitem-why { margin-top: 2px; color: var(--ui-text-tertiary); font-size: 11.5px; }
 .wb-pitem-acts { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
 .wb-pitem-acts .wb-note-line { font-size: 11px; color: var(--ui-text-tertiary); }
-.wb-empty { position: absolute; z-index: 4; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 48px)); text-align: center; pointer-events: none; }
+.wb-empty { position: absolute; z-index: 4; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 144px)); /* clear of the tools on the left */ text-align: center; pointer-events: none; }
 .wb-empty h1 { margin: 0 0 10px; font: 400 52px/1 ${DISPLAY}; color: var(--ui-text-primary); }
 .wb-empty p { margin: 0 auto 18px; max-width: 440px; font: 14px/1.5 var(--font-sans, system-ui); color: var(--ui-text-secondary); }
 .wb-starters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; pointer-events: auto; }
@@ -5639,7 +5677,8 @@ const CSS = `
 .wb-stickers { display: grid; grid-template-columns: repeat(6, 40px); gap: 4px; padding: 4px; }
 .wb-stickers button { width: 40px; height: 40px; padding: 2px; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
 .wb-stickers button:hover { background: color-mix(in srgb, var(--ui-text-primary) 7%, transparent); }
-.wb-toast { position: absolute; z-index: 9; left: 16px; bottom: 18px; max-width: 360px; padding: 9px 12px; border-radius: 12px; background: var(--ui-text-primary); color: var(--ui-surface-background); font: 12.5px/1.4 var(--font-sans, system-ui); display: flex; gap: 10px; align-items: center; }
+/* Top centre, clear of the composer and the zoom; full width in a narrow pane. */
+.wb-toast { position: absolute; z-index: 9; left: 50%; top: 12px; transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100% - 24px)); padding: 9px 12px; border-radius: 12px; background: var(--ui-text-primary); color: var(--ui-surface-background); font: 12.5px/1.4 var(--font-sans, system-ui); display: flex; gap: 10px; align-items: center; }
 .wb-toast button { border: 0; background: transparent; color: inherit; font: 600 12px var(--font-sans, system-ui); cursor: pointer; text-decoration: underline; }
 .wb-marquee { position: absolute; z-index: 25; border: 1px solid hsl(${HERMES_HUE} 85% 50%); background: hsl(${HERMES_HUE} 90% 60% / .1); border-radius: 4px; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .wb-item, .wb-cursor, .wb-world.wb-glide { transition: none; } .wb-enter, .wb-panel, .wb-work-dot, .wb-busy .wb-shimmer { animation: none; } }
@@ -5675,7 +5714,8 @@ const LINE = {
   pen: 'M4 20l4-1L19 8l-3-3L5 16Z M14 7l3 3',
   play: 'M8 5l11 7-11 7Z',
   unlink: 'M5 19L19 5M10 5h9v9M5 5l4 4M15 15l4 4',
-  wand: 'M5 19L15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M11 4.5l.8 1.6M19.5 13l-1.6-.8'
+  wand: 'M5 19L15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M11 4.5l.8 1.6M19.5 13l-1.6-.8',
+  tray: 'M4 13l2.2-8h11.6l2.2 8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5'
 }
 
 function Line({ name }) {
@@ -6735,7 +6775,7 @@ function TopBar({ board }) {
               type: 'button',
               children: [
                 jsx(Line, { name: 'chat' }),
-                jsx('span', { children: clean(board.chat.title, 26) || t('chat.fallbackTitle') }),
+                jsx('span', { className: 'wb-btn-label', children: clean(board.chat.title, 26) || t('chat.fallbackTitle') }),
                 chatWorking ? jsx('b', { children: t('chat.workingShort') }) : unheard > 0 ? jsx('i', {}) : null
               ]
             })
@@ -6752,7 +6792,8 @@ function TopBar({ board }) {
                 return t('top.pulledBack', out.added, out.moved)
               }),
               type: 'button',
-              children: [jsx(Line, { name: 'kanban' }), jsx('span', { children: t('top.kanbanChanged') })]
+              'aria-label': t('top.kanbanChanged'),
+              children: [jsx(Line, { name: 'kanban' }), jsx('span', { className: 'wb-btn-label', children: t('top.kanbanChanged') })]
             })
           })
         : null,
@@ -6877,24 +6918,36 @@ function TopBar({ board }) {
         : open > 0
           ? jsx(Tip, {
               label: t('plan.intro', open),
-              children: jsxs('button', { className: 'wb-btn wb-go', onClick: () => requestRun(), type: 'button', children: [jsx(Line, { name: 'play' }), routed ? t('plan.runRoute') : t('plan.runPlan'), jsx('span', { className: 'wb-badge', children: String(open) })] })
+              children: jsxs('button', {
+                'aria-label': routed ? t('plan.runRoute') : t('plan.runPlan'),
+                className: 'wb-btn wb-go',
+                onClick: () => requestRun(),
+                type: 'button',
+                children: [jsx(Line, { name: 'play' }), jsx('span', { className: 'wb-btn-label', children: routed ? t('plan.runRoute') : t('plan.runPlan') }), jsx('span', { className: 'wb-badge', children: String(open) })]
+              })
             })
           : null,
       jsx(Tip, {
         label: notes < 2 ? t('top.needNotes') : t('top.tidyTip'),
         children: jsxs('button', {
+          'aria-label': tidy.busy ? t('panel.reading') : t('panel.groupMine'),
           className: 'wb-btn wb-gold',
           disabled: tidy.busy || notes < 2,
           onClick: () => void tidyNotes(),
           type: 'button',
-          children: [jsx(Line, { name: 'wand' }), tidy.busy ? t('panel.reading') : t('panel.groupMine')]
+          children: [jsx(Line, { name: 'wand' }), jsx('span', { className: 'wb-btn-label', children: tidy.busy ? t('panel.reading') : t('panel.groupMine') })]
         })
       }),
-      jsxs('button', {
-        className: 'wb-btn',
-        onClick: () => $panel.set(!panel),
-        type: 'button',
-        children: [t('panel.suggestions'), pending > 0 ? jsx('span', { className: 'wb-badge', children: String(pending) }) : null]
+      jsx(Tip, {
+        label: t('panel.suggestions'),
+        children: jsxs('button', {
+          'aria-expanded': Boolean(panel),
+          'aria-label': t('panel.suggestions'),
+          className: `wb-btn wb-suggest${panel ? ' wb-active-soft' : ''}`,
+          onClick: () => $panel.set(!panel),
+          type: 'button',
+          children: [jsx(Line, { name: 'tray' }), jsx('span', { className: 'wb-btn-label', children: t('panel.suggestions') }), pending > 0 ? jsx('span', { className: 'wb-badge', children: String(pending) }) : null]
+        })
       }),
       jsx(Tip, {
         label: t('top.export'),

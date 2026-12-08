@@ -83,10 +83,11 @@ if (undeclared.length) {
   note('component not imported', undeclared.join(', '))
 }
 
-// 4. Every icons.X must exist in the app's icon module.
+// 4. Every icons.X must exist in the app's icon module (an indented name in its
+// export list, or an `export const X` line as in Desktop's redesign builds).
 const iconSource = fs.readFileSync(path.join(APP, 'lib/icons.ts'), 'utf8')
 const iconsUsed = [...new Set([...src.matchAll(/icons\.([A-Z][A-Za-z0-9]*)/g)].map(m => m[1]))]
-const missingIcons = iconsUsed.filter(name => !new RegExp(`^\\s+${name}\\b`, 'm').test(iconSource))
+const missingIcons = iconsUsed.filter(name => !new RegExp(`^(\\s+|export const )${name}\\b`, 'm').test(iconSource))
 
 if (missingIcons.length) {
   note('icon not in app set', missingIcons.join(', '))

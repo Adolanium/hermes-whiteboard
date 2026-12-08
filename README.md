@@ -44,7 +44,7 @@ A linked board also follows work that started in the chat. The board's chat butt
 hermes plugins install Adolanium/hermes-whiteboard
 ```
 
-A desktop plugin installed from the command line starts switched off. Open **Capabilities › Plugins**, find **Whiteboard**, and switch it on. Then choose **Whiteboard** in the sidebar.
+A desktop plugin installed from the command line starts switched off. Open **Hermes Market › Plugins** (**Capabilities › Plugins** in the classic interface), find **Whiteboard**, and switch it on. Then choose **Whiteboard** in the sidebar.
 
 ### More than one Hermes profile
 
@@ -56,7 +56,7 @@ The chat tools (`whiteboard_list`, `whiteboard_read`, `whiteboard_propose`, `whi
 hermes -p <profile> plugins install Adolanium/hermes-whiteboard
 ```
 
-Then switch it on in **Capabilities › Plugins** while that profile is selected. In a profile without it, the board works as usual and Settings says the chat tools are not running there.
+Then switch it on in **Hermes Market › Plugins** (**Capabilities › Plugins** in the classic interface) while that profile is selected. In a profile without it, the board works as usual and Settings says the chat tools are not running there.
 
 ## Keys
 
