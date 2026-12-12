@@ -5433,7 +5433,7 @@ const DISPLAY = "'Collapse', var(--portal-font-display, var(--font-sans, system-
 
 const CSS = `
 .wb-page { --wb-line: hsl(232 26% 17%); position: relative; display: flex; height: 100%; min-height: 0; flex-direction: column; overflow: hidden; color: var(--ui-text-primary); container: wb-page / inline-size; }
-.wb-top { position: relative; z-index: 6; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border-bottom: 1px solid var(--ui-stroke-secondary); background: var(--ui-surface-background); }
+.wb-top { position: relative; z-index: 6; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px 0 12px; border-bottom: 1px solid var(--ui-stroke-secondary); background: var(--ui-surface-background); }
 .wb-top .wb-grow { flex: 1; }
 /* In a narrow pane the board's name gives way first, then the labels (the
    buttons keep their icon, badge and tooltip); buttons never squash or clip. */
@@ -5441,6 +5441,17 @@ const CSS = `
 .wb-top > .wb-title { flex-shrink: 1; min-width: 44px; }
 .wb-top > .wb-btn.wb-linked { flex-shrink: 1; min-width: 36px; }
 .wb-top > .wb-run { flex-shrink: 1; min-width: 0; }
+/* Export and Settings are document actions, not board toggles: the rule and the
+   wider gap keep the pair off the Suggestions button and apart from each other,
+   which matters at the window's rounded top-right corner. */
+.wb-top-tools { display: flex; align-items: center; gap: 14px; margin-left: 6px; padding-left: 14px; border-left: 1px solid var(--ui-stroke-secondary); }
+/* Windows, Linux and WSLg carry no native caption: the renderer paints its own
+   minimize/maximize/close cluster over the window's top-right corner
+   (--window-controls-right, ~145px wide and 34px tall). Those buttons are
+   pointer-events:auto and sit above plugin content, so a toolbar that reaches
+   the window top must stay out from under them or its last controls are covered
+   and unclickable. macOS/native captions report 0. */
+:root[data-window-controls-end] .wb-top { padding-right: max(18px, calc(var(--window-controls-right, 0px) + 10px)); }
 .wb-run > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wb-btn.wb-suggest.wb-active-soft { background: color-mix(in srgb, var(--ui-text-primary) 8%, transparent); color: var(--ui-text-primary); }
 @container wb-page (max-width: 819.98px) {
@@ -5449,9 +5460,10 @@ const CSS = `
   .wb-top .wb-btn.wb-linked { padding: 0 7px; }
 }
 @container wb-page (max-width: 679.98px) {
-  .wb-top { gap: 6px; padding: 0 8px; }
+  .wb-top { gap: 6px; padding: 0 10px 0 8px; }
   .wb-top .wb-btn .wb-btn-label { display: none; }
   .wb-top .wb-btn.wb-go, .wb-top .wb-btn.wb-suggest, .wb-top .wb-btn.wb-drift { padding: 0 7px; }
+  .wb-top-tools { gap: 8px; margin-left: 2px; padding-left: 8px; }
 }
 .wb-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 360px; padding: 4px 8px; border-radius: 8px; font: 500 13px var(--font-sans, system-ui); color: var(--ui-text-primary); background: transparent; border: 0; cursor: pointer; }
 .wb-title:hover { background: var(--ui-control-hover-background, color-mix(in srgb, var(--ui-text-primary) 6%, transparent)); }
@@ -6949,25 +6961,30 @@ function TopBar({ board }) {
           children: [jsx(Line, { name: 'tray' }), jsx('span', { className: 'wb-btn-label', children: t('panel.suggestions') }), pending > 0 ? jsx('span', { className: 'wb-badge', children: String(pending) }) : null]
         })
       }),
-      jsx(Tip, {
-        label: t('top.export'),
-        children: jsx('button', { className: 'wb-btn wb-icon', 'data-menu-trigger': true, onClick: () => setMenu(menu === 'export' ? null : 'export'), type: 'button', children: jsx(icons.Download, { size: 15 }) })
-      }),
-      jsx(Tip, {
-        label: t('top.settings'),
-        children: jsx('button', {
-          className: 'wb-btn wb-icon',
-          'data-menu-trigger': true,
-          onClick: () => {
-            if (menu !== 'settings') {
-              void loadModelOptions()
-            }
+      jsxs('div', {
+        className: 'wb-top-tools',
+        children: [
+          jsx(Tip, {
+            label: t('top.export'),
+            children: jsx('button', { className: 'wb-btn wb-icon', 'data-menu-trigger': true, onClick: () => setMenu(menu === 'export' ? null : 'export'), type: 'button', children: jsx(icons.Download, { size: 15 }) })
+          }),
+          jsx(Tip, {
+            label: t('top.settings'),
+            children: jsx('button', {
+              className: 'wb-btn wb-icon',
+              'data-menu-trigger': true,
+              onClick: () => {
+                if (menu !== 'settings') {
+                  void loadModelOptions()
+                }
 
-            setMenu(menu === 'settings' ? null : 'settings')
-          },
-          type: 'button',
-          children: jsx(icons.Settings, { size: 15 })
-        })
+                setMenu(menu === 'settings' ? null : 'settings')
+              },
+              type: 'button',
+              children: jsx(icons.Settings, { size: 15 })
+            })
+          })
+        ]
       }),
       menu === 'export'
         ? jsxs('div', {
