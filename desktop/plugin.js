@@ -5433,7 +5433,7 @@ const DISPLAY = "'Collapse', var(--portal-font-display, var(--font-sans, system-
 
 const CSS = `
 .wb-page { --wb-line: hsl(232 26% 17%); position: relative; display: flex; height: 100%; min-height: 0; flex-direction: column; overflow: hidden; color: var(--ui-text-primary); container: wb-page / inline-size; }
-.wb-top { position: relative; z-index: 6; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border-bottom: 1px solid var(--ui-stroke-secondary); background: var(--ui-surface-background); }
+.wb-top { position: relative; z-index: 6; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 calc(var(--hermes-titlebar-controls-width, 132px)) 0 12px; border-bottom: 1px solid var(--ui-stroke-secondary); background: var(--ui-surface-background); }
 .wb-top .wb-grow { flex: 1; }
 /* In a narrow pane the board's name gives way first, then the labels (the
    buttons keep their icon, badge and tooltip); buttons never squash or clip. */
@@ -5449,7 +5449,7 @@ const CSS = `
   .wb-top .wb-btn.wb-linked { padding: 0 7px; }
 }
 @container wb-page (max-width: 679.98px) {
-  .wb-top { gap: 6px; padding: 0 8px; }
+  .wb-top { gap: 6px; padding: 0 calc(var(--hermes-titlebar-controls-width, 132px)) 0 8px; }
   .wb-top .wb-btn .wb-btn-label { display: none; }
   .wb-top .wb-btn.wb-go, .wb-top .wb-btn.wb-suggest, .wb-top .wb-btn.wb-drift { padding: 0 7px; }
 }
