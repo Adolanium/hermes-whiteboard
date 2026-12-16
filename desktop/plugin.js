@@ -5433,7 +5433,7 @@ const DISPLAY = "'Collapse', var(--portal-font-display, var(--font-sans, system-
 
 const CSS = `
 .wb-page { --wb-line: hsl(232 26% 17%); position: relative; display: flex; height: 100%; min-height: 0; flex-direction: column; overflow: hidden; color: var(--ui-text-primary); container: wb-page / inline-size; }
-.wb-top { position: relative; z-index: 6; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border-bottom: 1px solid var(--ui-stroke-secondary); background: var(--ui-surface-background); }
+.wb-top { position: relative; z-index: 6; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 calc(12px + var(--window-controls-right, 0px)) 0 12px; border-bottom: 1px solid var(--ui-stroke-secondary); background: var(--ui-surface-background); }
 .wb-top .wb-grow { flex: 1; }
 /* In a narrow pane the board's name gives way first, then the labels (the
    buttons keep their icon, badge and tooltip); buttons never squash or clip. */
@@ -5449,9 +5449,13 @@ const CSS = `
   .wb-top .wb-btn.wb-linked { padding: 0 7px; }
 }
 @container wb-page (max-width: 679.98px) {
-  .wb-top { gap: 6px; padding: 0 8px; }
+  .wb-top { gap: 6px; padding: 0 calc(8px + var(--window-controls-right, 0px)) 0 8px; }
   .wb-top .wb-btn .wb-btn-label { display: none; }
   .wb-top .wb-btn.wb-go, .wb-top .wb-btn.wb-suggest, .wb-top .wb-btn.wb-drift { padding: 0 7px; }
+}
+/* In a compact pane, move the row below the caption buttons only when present. */
+@container wb-page (max-width: 520px) {
+  .wb-top { margin-top: min(var(--window-controls-right, 0px), max(42px, var(--window-native-top, 0px))); padding-right: 8px; }
 }
 .wb-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 360px; padding: 4px 8px; border-radius: 8px; font: 500 13px var(--font-sans, system-ui); color: var(--ui-text-primary); background: transparent; border: 0; cursor: pointer; }
 .wb-title:hover { background: var(--ui-control-hover-background, color-mix(in srgb, var(--ui-text-primary) 6%, transparent)); }
