@@ -5433,6 +5433,8 @@ const DISPLAY = "'Collapse', var(--portal-font-display, var(--font-sans, system-
 
 const CSS = `
 .wb-page { --wb-line: hsl(232 26% 17%); position: relative; display: flex; height: 100%; min-height: 0; flex-direction: column; overflow: hidden; color: var(--ui-text-primary); container: wb-page / inline-size; }
+/* Hermes 1.0.7 and later already places a plugin page below the caption buttons, so reserve nothing there. */
+[data-plugin-page] .wb-page { --window-controls-right: 0px; }
 .wb-top { position: relative; z-index: 6; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 calc(12px + var(--window-controls-right, 0px)) 0 12px; border-bottom: 1px solid var(--ui-stroke-secondary); background: var(--ui-surface-background); }
 .wb-top .wb-grow { flex: 1; }
 /* In a narrow pane the board's name gives way first, then the labels (the
