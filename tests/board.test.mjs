@@ -30,7 +30,7 @@ function load(options = {}) {
         takeBackReceipt, takeBackState, tidyProposal, undo, chatProposal, suiteListen, takeSuiteNotes,
         $models, $modelOptions, cleanModelChoice, loadModelOptions, runSession, setModelChoice,
         $chatBridge, backendKey, finalAssistantText, profileRequest, recoverReply, setChatSharing, syncChats,
-        boardFromKanban, kanbanCardOf, kanbanSpec, sendToKanban,
+        boardFromKanban, kanbanCardOf, kanbanSpec, sendToKanban, runAgent, splitAction, parseSplitSteps, stopRun, handToHermes,
         $handoff, $runs, askLinkedChat, chatRequest, linkChat, listChats, requestHand, requestRun, seatInChat, takeChatEntry, unlinkChat,
         $asks, $kanbanLive, $kanbanReads, $panel, chatEvent, finishAsk, followAsk, kanbanDrift, refreshFromKanban, refreshKanbanStatus, syncFromKanban, watchLinkedChat,
         $chatActivity, applyChatStatus, createBoard, changesRequest, chatIsWorking, clearProgress, heardChanges, linksNow, patchItem, takeFollow, tellChat, turnLine, unheardChanges, watchFollow
@@ -43,7 +43,7 @@ function load(options = {}) {
   }
   const context = {
     atom,
-    clearTimeout: () => undefined,
+    clearTimeout: options.clearTimeout || (() => undefined),
     console,
     host: { navigate: () => undefined, notify: () => undefined, onEvent: () => () => undefined, request: async () => ({}), ...(options.host || {}) },
     icons: {},
@@ -701,8 +701,12 @@ function gateway(options = {}) {
       }
 
       if (method === 'prompt.submit') {
-        for (const listener of listeners['message.complete'] || []) {
-          listener({ payload: { text: options.reply ?? '{"headline": "Done", "result": "All done."}' }, session_id: params.session_id })
+        const reply = typeof options.reply === 'function' ? options.reply(params) : options.reply ?? '{"headline": "Done", "result": "All done."}'
+
+        if (typeof reply === 'string') {
+          for (const listener of listeners['message.complete'] || []) {
+            listener({ payload: { text: reply }, session_id: params.session_id })
+          }
         }
       }
 
@@ -718,7 +722,13 @@ function gateway(options = {}) {
     }
   }
 
-  return { calls, creates: () => calls.filter(([method]) => method === 'session.create').map(([, params]) => params), host }
+  const emitter = (name, event) => {
+    for (const listener of listeners[name] || []) {
+      listener(event)
+    }
+  }
+
+  return { calls, creates: () => calls.filter(([method]) => method === 'session.create').map(([, params]) => params), emit: emitter, host }
 }
 
 test('with Hermes default chosen, a session is created with no model at all', async () => {
@@ -2157,4 +2167,134 @@ test('Tell the chat now writes the unheard changes into the message box and stop
   assert.deepEqual(plain(wb.$board.get().changes), [])
   // The page still never sends for the person.
   assert.equal(seen.some(([what]) => what === 'submit' || what === 'request'), false)
+})
+
+test('a long run is stopped only after it goes quiet, and tool calls reset the clock', async () => {
+  const hermes = gateway({ reply: () => null })
+  const wb = load({ host: hermes.host, storage: memoryStorage(), setTimeout, clearTimeout })
+
+  wb.hydrate(memoryStorage())
+
+  const beat = setInterval(() => hermes.emit('tool.start', { payload: { args: {}, name: 'terminal' }, session_id: 's1' }), 25)
+  const rest = setTimeout(() => clearInterval(beat), 280)
+  const started = Date.now()
+  let stoppedAt = 0
+
+  try {
+    await assert.rejects(
+      wb.runSession({ maxMs: 120, maxSteps: 999, maxTotalMs: 5000, text: 'x', title: 'T' }),
+      error => {
+        stoppedAt = Date.now()
+        assert.match(error.message, /No progress for/)
+
+        return true
+      }
+    )
+  } finally {
+    clearInterval(beat)
+    clearTimeout(rest)
+  }
+
+  assert.ok(stoppedAt - started >= 280, `kept going while tools kept starting (stopped at ${stoppedAt - started}ms)`)
+  assert.equal(hermes.calls.filter(([method]) => method === 'session.interrupt').length, 1)
+})
+
+test('streamed text counts as progress, and the hard cap still stops a chatty run', async () => {
+  const hermes = gateway({ reply: () => null })
+  const wb = load({ host: hermes.host, storage: memoryStorage(), setTimeout, clearTimeout })
+
+  wb.hydrate(memoryStorage())
+
+  const beat = setInterval(() => hermes.emit('message.delta', { payload: { text: 'still here ' }, session_id: 's1' }), 25)
+  const started = Date.now()
+  let stoppedAt = 0
+
+  try {
+    await assert.rejects(
+      wb.runSession({ maxMs: 120, maxSteps: 10, maxTotalMs: 300, text: 'x', title: 'T' }),
+      error => {
+        stoppedAt = Date.now()
+        assert.match(error.message, /time limit/)
+
+        return true
+      }
+    )
+  } finally {
+    clearInterval(beat)
+  }
+
+  const elapsed = stoppedAt - started
+
+  assert.ok(elapsed >= 280 && elapsed < 700, `hard cap fired at ${elapsed}ms`)
+  assert.equal(hermes.calls.filter(([method]) => method === 'session.interrupt').length, 1)
+})
+
+test('an action item that times out is split into smaller action items, which then run', async () => {
+  const hermes = gateway({
+    reply: params => {
+      if (params.session_id === 's1') {
+        return null
+      }
+
+      if (params.session_id === 's2') {
+        return '{"steps": ["Email three suppliers", "Compare their prices"]}'
+      }
+
+      return '{"headline": "Done", "result": "Compared."}'
+    }
+  })
+  const storage = memoryStorage()
+  const wb = load({ host: hermes.host, storage, setTimeout, clearTimeout })
+
+  wb.hydrate(storage)
+
+  const note = wb.makeNote({ action: true, text: 'Find the best three suppliers', x: 0, y: 0 })
+
+  wb.setBoard({ ...wb.$board.get(), items: [note] })
+
+  assert.equal(await wb.runAgent(note.id, { maxMs: 80 }), null)
+  await new Promise(resolve => setTimeout(resolve, 120))
+
+  const board = wb.$board.get()
+  const parent = board.items.find(item => item.id === note.id)
+  const kids = board.items.filter(item => item.kind === 'note' && item.splitOf === note.id)
+
+  assert.equal(parent.status, 'split')
+  assert.deepEqual(Array.from(parent.splitInto || []), Array.from(kids.map(kid => kid.id)))
+  assert.deepEqual(Array.from(kids, kid => kid.text), ['Email three suppliers', 'Compare their prices'])
+  assert.equal(kids.every(kid => kid.action && kid.splitDepth === 1 && kid.by === 'hermes'), true)
+  assert.equal(wb.$runs.get()[note.id].state, 'done')
+  assert.deepEqual(Array.from(kids, kid => wb.$runs.get()[kid.id]?.state), ['done', 'done'])
+  assert.equal(board.links.filter(link => link.kind === 'derive' && link.from === note.id).length, 2)
+  assert.equal(hermes.calls.filter(([method]) => method === 'prompt.submit').length, 4)
+})
+
+test('splitting stops after one level, and a bad plan leaves the original item failed', async () => {
+  const hermes = gateway({ reply: params => (params.session_id === 's1' ? null : 'not a plan') })
+  const wb = load({ host: hermes.host, storage: memoryStorage(), setTimeout, clearTimeout })
+
+  wb.hydrate(memoryStorage())
+
+  const note = wb.makeNote({ action: true, text: 'Long thing', x: 0, y: 0 })
+
+  wb.setBoard({ ...wb.$board.get(), items: [note] })
+  await wb.runAgent(note.id, { maxMs: 60 })
+
+  assert.equal(wb.$board.get().items.length, 1)
+  assert.equal(wb.$runs.get()[note.id].state, 'failed')
+  assert.match(wb.$runs.get()[note.id].error, /No progress/)
+
+  const hang = gateway({ reply: () => null })
+  const second = load({ host: hang.host, storage: memoryStorage(), setTimeout, clearTimeout })
+  const child = second.makeNote({ action: true, splitDepth: 1, text: 'Smaller piece', x: 0, y: 0 })
+
+  second.hydrate(memoryStorage())
+  second.setBoard({ ...second.$board.get(), items: [child] })
+  await second.runAgent(child.id, { maxMs: 60 })
+
+  assert.equal(second.$board.get().items.length, 1)
+  assert.equal(second.$runs.get()[child.id].state, 'failed')
+  assert.match(second.$runs.get()[child.id].error, /No progress/)
+  // Only the agent session: a split child never asks for a plan.
+  assert.equal(hang.calls.filter(([method]) => method === 'session.create').length, 1)
 })
