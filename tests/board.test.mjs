@@ -2298,3 +2298,77 @@ test('splitting stops after one level, and a bad plan leaves the original item f
   // Only the agent session: a split child never asks for a plan.
   assert.equal(hang.calls.filter(([method]) => method === 'session.create').length, 1)
 })
+
+test('stopping while a split is being planned ends the run as stopped with no children', async () => {
+  let wbRef
+
+  const hermes = gateway({
+    reply: params => {
+      if (params.session_id === 's1') {
+        return null
+      }
+
+      if (params.session_id === 's2') {
+        wbRef.stopRun(note.id)
+
+        return '{"steps": ["Step A", "Step B"]}'
+      }
+
+      return '{"headline": "Done", "result": "ok"}'
+    }
+  })
+  const wb = load({ host: hermes.host, storage: memoryStorage(), setTimeout, clearTimeout })
+
+  wbRef = wb
+  wb.hydrate(memoryStorage())
+
+  const note = wb.makeNote({ action: true, text: 'Big thing', x: 0, y: 0 })
+
+  wb.setBoard({ ...wb.$board.get(), items: [note] })
+  await wb.runAgent(note.id, { maxMs: 60 })
+  await new Promise(resolve => setTimeout(resolve, 60))
+
+  assert.equal(wb.$runs.get()[note.id].state, 'stopped')
+  assert.equal(wb.$runs.get()[note.id].error, '')
+  assert.equal(wb.$board.get().items.length, 1)
+  assert.notEqual(wb.$board.get().items[0].status, 'split')
+})
+
+test('Hand does not rerun a note that was already split', async () => {
+  const hermes = gateway({
+    reply: params => {
+      if (params.session_id === 's1') {
+        return null
+      }
+
+      if (params.session_id === 's2') {
+        return '{"steps": ["Email three suppliers", "Compare their prices"]}'
+      }
+
+      return '{"headline": "Done", "result": "Compared."}'
+    }
+  })
+  const wb = load({ host: hermes.host, storage: memoryStorage(), setTimeout, clearTimeout })
+
+  wb.hydrate(memoryStorage())
+
+  const note = wb.makeNote({ action: true, text: 'Find the best three suppliers', x: 0, y: 0 })
+
+  wb.setBoard({ ...wb.$board.get(), items: [note] })
+  await wb.runAgent(note.id, { maxMs: 80 })
+  await new Promise(resolve => setTimeout(resolve, 120))
+
+  const parent = wb.$board.get().items.find(item => item.id === note.id)
+
+  assert.equal(parent.status, 'split')
+
+  const submits = hermes.calls.filter(([method]) => method === 'prompt.submit').length
+
+  assert.equal(wb.handToHermes(note.id), false)
+  wb.requestHand([note.id])
+  await new Promise(resolve => setTimeout(resolve, 80))
+
+  assert.equal(wb.$runs.get()[note.id].state, 'done')
+  assert.equal(wb.$board.get().items.find(item => item.id === note.id).status, 'split')
+  assert.equal(hermes.calls.filter(([method]) => method === 'prompt.submit').length, submits)
+})

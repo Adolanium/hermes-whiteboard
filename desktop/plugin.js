@@ -3506,7 +3506,7 @@ function setRun(noteId, patch) {
 function handToHermes(noteId) {
   const note = byId($board.get()).get(noteId)
 
-  if (!note || note.kind !== 'note' || ['running', 'queued'].includes($runs.get()[noteId]?.state)) {
+  if (!note || note.kind !== 'note' || note.status === 'split' || ['running', 'queued'].includes($runs.get()[noteId]?.state)) {
     return false
   }
 
@@ -3608,9 +3608,9 @@ async function runAgent(noteId, extra = {}) {
     return parsed
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    const stopped = message === 'stopped' || token.cancelled
+    const stoppedBeforeSplit = message === 'stopped' || token.cancelled
 
-    if (!stopped && error instanceof SessionTimeout) {
+    if (!stoppedBeforeSplit && error instanceof SessionTimeout) {
       dropCursor(cursorId, 300)
       const children = await splitAction(noteId, token)
 
@@ -3619,7 +3619,9 @@ async function runAgent(noteId, extra = {}) {
       }
     }
 
-    setRun(noteId, { activity: '', error: message === 'stopped' ? '' : message, state: message === 'stopped' ? 'stopped' : 'failed' })
+    const stopped = message === 'stopped' || token.cancelled
+
+    setRun(noteId, { activity: '', error: stopped ? '' : message, state: stopped ? 'stopped' : 'failed' })
     dropCursor(cursorId, 300)
   } finally {
     runTokens.delete(noteId)
@@ -4489,7 +4491,7 @@ async function seatInChat(id, text, tries = 16) {
 async function askLinkedChat(noteIds) {
   const board = $board.get()
   const lookup = byId(board)
-  const notes = noteIds.map(id => lookup.get(id)).filter(item => item?.kind === 'note' && String(item.text || '').trim())
+  const notes = noteIds.map(id => lookup.get(id)).filter(item => item?.kind === 'note' && item.status !== 'split' && String(item.text || '').trim())
 
   if (!board.chat?.id) {
     throw new Error(tr('chat.notLinked'))
@@ -4923,13 +4925,20 @@ function turnLine(turn) {
 
 /** Hand to Hermes, from a click. A linked board asks where the work should go. */
 function requestHand(noteIds) {
+  const lookup = byId($board.get())
+  const ids = noteIds.filter(id => lookup.get(id)?.status !== 'split')
+
+  if (ids.length === 0) {
+    return
+  }
+
   if ($board.get().chat?.id) {
-    $handoff.set({ noteIds })
+    $handoff.set({ noteIds: ids })
 
     return
   }
 
-  noteIds.forEach(id => handToHermes(id))
+  ids.forEach(id => handToHermes(id))
 }
 
 /** Run the plan, from a click. A linked board asks where the work should go. */
