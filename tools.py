@@ -13,7 +13,10 @@ import json
 import time
 import uuid
 
+from hermes_sdk import Plugin
+
 from .follow import root_chat
+from .sdk_tools import declare
 from .store import Boards, Inbox
 
 TOOLSET = "whiteboard"
@@ -413,8 +416,7 @@ def whiteboard_create(args: dict, **context) -> str:
                       ensure_ascii=False)
 
 
-def register_tools(ctx) -> None:
+def declare_tools(plugin: Plugin) -> None:
     for schema, handler, emoji in ((LIST_SCHEMA, whiteboard_list, "🗺️"), (READ_SCHEMA, whiteboard_read, "🗺️"),
                                    (PROPOSE_SCHEMA, whiteboard_propose, "✏️"), (CREATE_SCHEMA, whiteboard_create, "🗺️")):
-        ctx.register_tool(name=schema["name"], toolset=TOOLSET, schema=schema, handler=handler,
-                          description=schema["description"], emoji=emoji)
+        declare(plugin, schema, handler, toolset=TOOLSET, emoji=emoji)

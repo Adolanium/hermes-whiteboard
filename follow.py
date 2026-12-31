@@ -12,7 +12,7 @@ up in ``links.json`` and return when it is not linked. Nothing of a chat that is
 or kept. For a linked chat the only thing stored is the first line of its answer.
 
 Nothing here sends a message to a chat. What the chat is told rides along with a message the person
-sends, as context on that turn (``pre_llm_call``), and only while chat access is on.
+sends, as context on that turn (``turn.before_start``), and only while chat access is on.
 """
 
 from __future__ import annotations
@@ -20,14 +20,16 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections.abc import Callable
+
+from hermes_sdk import Plugin, session, turn
+from hermes_sdk.hooks import AddContext, InterruptedCleanup
 
 from .store import Boards, Follow, Links
 
 logger = logging.getLogger(__name__)
 
-PLUGIN = "whiteboard"
 EVENT = "chat.turn"
-HOOKS = ("pre_llm_call", "post_llm_call", "on_session_end", "post_compaction")
 MAX_BOARDS = 3
 MAX_CHANGES = 12
 MAX_HEADLINE = 80
@@ -84,12 +86,23 @@ def _resolve(session_id) -> tuple[str, list]:
     return (root, by_chat[root]) if root in by_chat else ("", [])
 
 
+_push: Callable[[str, dict], bool] | None = None
+
+
+def use_events(push: Callable[[str, dict], bool]) -> None:
+    """Set how to reach the page when Hermes starts the plugin (``__init__.py``), one per profile like
+    the data folder (``store.use_data_dir``)."""
+    global _push
+    _push = push
+
+
 def _emit(payload: dict) -> None:
     """Tell the open Whiteboard page now. With no Desktop window it reads follow.json later."""
+    if _push is None:
+        return
     try:
-        from hermes_cli.plugin_events import broadcast_plugin_event
-        broadcast_plugin_event(PLUGIN, EVENT, payload)
-    except Exception as exc:  # an older Hermes, or a process with no gateway
+        _push(EVENT, payload)
+    except Exception as exc:
         logger.debug("whiteboard: could not push %s: %s", EVENT, exc)
 
 
@@ -153,7 +166,7 @@ def _delivered(boards: list, state: dict) -> dict:
     return {board: state["delivered"][board] for board in boards if board in state["delivered"]}
 
 
-def on_turn_start(session_id: str = "", turn_id: str = "", **_kw):
+def on_turn_start(session_id: str | None = "", turn_id: str | None = "", **_kw) -> AddContext | None:
     try:
         chat, boards = _resolve(session_id)
         if not chat:
@@ -165,13 +178,13 @@ def on_turn_start(session_id: str = "", turn_id: str = "", **_kw):
             context = _context(chat, boards, state)
             follow.write(state)
         _emit({"chat": chat, **state["chats"][chat], "delivered": _delivered(boards, state)})
-        return {"context": context} if context else None
+        return AddContext(context) if context else None
     except Exception as exc:
         logger.debug("whiteboard: pre_llm_call failed: %s", exc)
         return None
 
 
-def _finish(session_id: str, turn_id: str, patch: dict) -> None:
+def _finish(session_id: str | None, turn_id: str, patch: dict, closing: bool = False) -> None:
     chat, boards = _resolve(session_id)
     if not chat:
         return
@@ -179,6 +192,8 @@ def _finish(session_id: str, turn_id: str, patch: dict) -> None:
         follow = Follow()
         state = follow.read()
         last = state["chats"].get(chat) or {}
+        if closing and last.get("state") != "working":
+            return
         same = not turn_id or not last.get("turn") or last.get("turn") == turn_id
         entry = {"turn": str(turn_id or last.get("turn") or ""), **({"headline": last["headline"]} if same and last.get("headline") else {}),
                  **patch, "at": _now()}
@@ -187,7 +202,7 @@ def _finish(session_id: str, turn_id: str, patch: dict) -> None:
     _emit({"chat": chat, **entry, "delivered": _delivered(boards, state)})
 
 
-def on_turn_answer(session_id: str = "", turn_id: str = "", assistant_response: str = "", **_kw) -> None:
+def on_turn_answer(session_id: str | None = "", turn_id: str | None = "", assistant_response: str = "", **_kw) -> None:
     try:
         headline = _headline(assistant_response)
         _finish(session_id, str(turn_id or ""), {"state": "done", **({"headline": headline} if headline else {})})
@@ -195,18 +210,19 @@ def on_turn_answer(session_id: str = "", turn_id: str = "", assistant_response: 
         logger.debug("whiteboard: post_llm_call failed: %s", exc)
 
 
-def on_turn_end(session_id: str = "", turn_id: str = "", **kw) -> None:
+def on_turn_end(session_id: str | None = "", turn_id: str | None = "", closing: bool = False, **kw) -> None:
+    """``closing``: the chat itself was closed. That stops a turn still running, and says nothing about
+    one that had already ended."""
     try:
-        # Closing a CLI or TUI session fires this too, with no outcome. That is not a turn.
-        if not any(key in kw for key in ("completed", "failed", "interrupted")):
+        if all(kw.get(key) is None for key in ("completed", "failed", "interrupted")):
             return
         state = "failed" if kw.get("failed") else "done" if kw.get("completed") and not kw.get("interrupted") else "stopped"
-        _finish(session_id, str(turn_id or ""), {"state": state})
+        _finish(session_id, str(turn_id or ""), {"state": state}, closing)
     except Exception as exc:
         logger.debug("whiteboard: on_session_end failed: %s", exc)
 
 
-def on_compaction(session_id: str = "", old_session_id: str = "", **_kw) -> None:
+def on_compaction(session_id: str | None = "", old_session_id: str | None = "", **_kw) -> None:
     """A compaction summarises away the notice about the board, and may move the chat to a new id."""
     try:
         chat, _boards = _resolve(old_session_id or session_id)
@@ -223,13 +239,23 @@ def on_compaction(session_id: str = "", old_session_id: str = "", **_kw) -> None
         logger.debug("whiteboard: post_compaction failed: %s", exc)
 
 
-def register_hooks(ctx) -> list:
-    """Register what this Hermes accepts. An older one without a hook just follows less."""
-    registered = []
-    for name, callback in zip(HOOKS, (on_turn_start, on_turn_answer, on_turn_end, on_compaction)):
-        try:
-            ctx.register_hook(name, callback)
-            registered.append(name)
-        except Exception as exc:
-            logger.debug("whiteboard: hook %s is not available: %s", name, exc)
-    return registered
+def declare_hooks(plugin: Plugin) -> None:
+    """Hand each hook to its function above. An id Hermes does not have arrives as ``None``."""
+
+    @plugin.on(turn.before_start)
+    def turn_start(_ctx, event):
+        return on_turn_start(event.session_id, event.turn_id)
+
+    @plugin.on(turn.reply_ready)
+    def turn_answer(_ctx, event):
+        on_turn_answer(event.session_id, event.turn_id, event.assistant_response)
+
+    @plugin.on(turn.end)
+    def turn_end(_ctx, event):
+        # Hermes reports closing a chat as an interruption without a turn, whether or not one was running.
+        on_turn_end(event.session_id, event.turn_id, closing=isinstance(event, InterruptedCleanup),
+                    completed=event.completed, failed=event.failed, interrupted=event.interrupted)
+
+    @plugin.on(session.compacted)
+    def compaction(_ctx, event):
+        on_compaction(event.session_id, event.old_session_id)

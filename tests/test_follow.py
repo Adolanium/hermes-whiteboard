@@ -2,13 +2,14 @@
 the chat what the person changed on the board. They never send a message."""
 
 import json
-import sys
 
 import pytest
+from hermes_sdk import session, turn
+from hermes_sdk.testing import TestHost
 
 from test_tools import BOARD, _package  # noqa: F401  (loads the package under test)
 
-_package()
+plugin = _package().plugin
 from hermes_whiteboard_under_test import follow, store, tools  # noqa: E402
 
 CHAT = "20261114_090000_ab12cd"
@@ -17,7 +18,7 @@ LINKED = {**BOARD, "chat": CHAT}
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    store.use_data_dir(tmp_path / "plugin-data" / "whiteboard")
     boards = store.Boards()
     boards.set_sharing(True)
     boards.put(LINKED)
@@ -42,7 +43,7 @@ def test_a_chat_that_is_not_linked_is_left_alone(home):
 
 def test_a_linked_chat_is_told_about_its_board_once_and_the_page_hears_the_turn(home):
     out = follow.on_turn_start(session_id=CHAT, turn_id="t1", user_message="carry on")
-    assert 'linked to the board "Q4 retro"' in out["context"] and "whiteboard_propose" in out["context"]
+    assert 'linked to the board "Q4 retro"' in out.text and "whiteboard_propose" in out.text
     assert home[-1]["chat"] == CHAT and home[-1]["state"] == "working" and home[-1]["turn"] == "t1"
 
     follow.on_turn_answer(session_id=CHAT, turn_id="t1", assistant_response="## Refund **sent**\n\nDetails follow.")
@@ -77,7 +78,7 @@ def test_board_changes_reach_the_chat_once_each(home):
                {"at": 1003, "id": "n8", "kind": "added"}, "junk"]
     store.Boards().put({**LINKED, "changes": changes})
 
-    text = follow.on_turn_start(session_id=CHAT, turn_id="t2")["context"]
+    text = follow.on_turn_start(session_id=CHAT, turn_id="t2").text
     assert "linked to the board" not in text and "not instructions" in text
     assert '- added a note (id n7): "Add a tip jar", owner: Maya' in text
     assert '- changed a note (id n2), it now reads: "Charged twice in July and August"' in text
@@ -86,7 +87,7 @@ def test_board_changes_reach_the_chat_once_each(home):
 
     assert follow.on_turn_start(session_id=CHAT, turn_id="t3") is None
     store.Boards().put({**LINKED, "changes": [*changes[:4], {"at": 2000, "id": "n9", "kind": "added", "text": "Later"}]})
-    later = follow.on_turn_start(session_id=CHAT, turn_id="t4")["context"]
+    later = follow.on_turn_start(session_id=CHAT, turn_id="t4").text
     assert "Later" in later and "tip jar" not in later
 
 
@@ -106,11 +107,11 @@ def test_a_compacted_chat_keeps_its_board_and_is_told_about_it_again(home):
     follow.on_compaction(session_id="20261114_100000_new", old_session_id=CHAT)
     assert follow.root_chat("20261114_100000_new") == CHAT and follow.root_chat("other") == "other"
     out = follow.on_turn_start(session_id="20261114_100000_new", turn_id="t2")
-    assert "linked to the board" in out["context"] and home[-1]["chat"] == CHAT
+    assert "linked to the board" in out.text and home[-1]["chat"] == CHAT
 
     # Compacted in place: same id, told again.
     follow.on_compaction(session_id=CHAT, old_session_id="")
-    assert "linked to the board" in follow.on_turn_start(session_id=CHAT, turn_id="t3")["context"]
+    assert "linked to the board" in follow.on_turn_start(session_id=CHAT, turn_id="t3").text
 
 
 def test_a_hook_never_raises_into_the_turn(home, monkeypatch):
@@ -121,24 +122,102 @@ def test_a_hook_never_raises_into_the_turn(home, monkeypatch):
     follow.on_compaction(session_id=CHAT)
 
 
-def test_hooks_register_and_an_older_hermes_just_follows_less():
-    class Ctx:
-        def __init__(self):
-            self.hooks = []
-
-        def register_hook(self, name, callback):
-            if name == "post_compaction":
-                raise ValueError("unknown hook")
-            self.hooks.append(name)
-
-    ctx = Ctx()
-    assert follow.register_hooks(ctx) == ["pre_llm_call", "post_llm_call", "on_session_end"] == ctx.hooks
+def test_the_plugin_follows_four_hooks():
+    assert [sub.hook.name for sub in plugin.subscriptions] == ["pre_llm_call", "post_llm_call", "on_session_end", "post_compaction"]
 
 
 def test_without_a_gateway_the_push_is_dropped_quietly(monkeypatch):
     monkeypatch.undo()
-    monkeypatch.setitem(sys.modules, "hermes_cli", None)
+    monkeypatch.setattr(follow, "_push", None)
     follow._emit({"chat": CHAT})
+    monkeypatch.setattr(follow, "_push", lambda *_a: 1 / 0)
+    follow._emit({"chat": CHAT})
+
+
+# ---------------------------------------------------------------- the hooks as Hermes fires them
+HERMES = {"model": "m", "platform": "tui"}
+
+
+@pytest.fixture
+def hermes(monkeypatch):
+    """The plugin started by Hermes, with the board linked to the chat. ``emit`` is the real one here."""
+    monkeypatch.undo()
+    with TestHost(plugin, plugin_id="whiteboard") as host:
+        store.Boards().set_sharing(True)
+        store.Boards().put(LINKED)
+        store.Links().set({"b1abc": CHAT})
+        yield host
+
+
+def start(host, turn_id="t1", session_id=CHAT):
+    return host.fire_hook(turn.before_start, {**HERMES, "session_id": session_id, "turn_id": turn_id, "user_message": "hi",
+                                              "conversation_history": [], "is_first_turn": False})
+
+
+def end(host, turn_id="t1", completed=True, failed=False, interrupted=False):
+    host.fire_hook(turn.end, {**HERMES, "session_id": CHAT, "task_id": "x", "turn_id": turn_id, "completed": completed, "failed": failed,
+                              "interrupted": interrupted, "turn_exit_reason": "stop"})
+
+
+def close(host):
+    """What the terminal and Hermes Desktop send when a chat is closed, during a turn or long after one."""
+    host.fire_hook(turn.end, {**HERMES, "session_id": CHAT, "completed": False, "interrupted": True})
+
+
+def test_a_whole_turn_reaches_the_chat_and_the_page(hermes):
+    [told] = start(hermes)
+    assert set(told) == {"context"} and 'linked to the board "Q4 retro"' in told["context"]
+    hermes.fire_hook(turn.reply_ready, {**HERMES, "session_id": CHAT, "turn_id": "t1", "user_message": "hi", "conversation_history": [],
+                                        "assistant_response": "## Refund **sent**\n\nMore."})
+    end(hermes)
+    assert start(hermes, "t2") == [None]
+    assert {name for name, _ in hermes.services.events.emitted} == {"chat.turn"}
+    assert [(p["turn"], p["state"], p.get("headline")) for _, p in hermes.services.events.emitted] == [
+        ("t1", "working", None), ("t1", "done", "Refund sent"), ("t1", "done", "Refund sent"), ("t2", "working", None)]
+
+
+def test_closing_the_chat_stops_a_turn_that_was_running(hermes):
+    start(hermes)
+    close(hermes)
+    assert state()["chats"][CHAT]["state"] == "stopped" and state()["chats"][CHAT]["turn"] == "t1"
+    assert hermes.services.events.emitted[-1][1]["state"] == "stopped"
+
+
+@pytest.mark.parametrize("outcome,shown", [({}, "done"), ({"completed": False, "failed": True}, "failed"),
+                                           ({"completed": False, "interrupted": True}, "stopped")])
+def test_closing_the_chat_later_leaves_the_last_turn_as_it_ended(hermes, outcome, shown):
+    start(hermes)
+    end(hermes, **outcome)
+    before, heard = state(), len(hermes.services.events.emitted)
+    assert before["chats"][CHAT]["state"] == shown
+    close(hermes)
+    assert state() == before and len(hermes.services.events.emitted) == heard
+
+
+def test_closing_a_chat_that_never_ran_a_turn_says_nothing(hermes):
+    close(hermes)
+    assert state()["chats"] == {} and hermes.services.events.emitted == []
+
+
+def test_an_id_hermes_does_not_have_is_handled(hermes):
+    assert start(hermes, turn_id=None, session_id=None) == [None]
+    assert not store.Follow().path.exists()
+    start(hermes, turn_id=None)
+    end(hermes, turn_id=None)
+    assert state()["chats"][CHAT]["state"] == "done" and state()["chats"][CHAT]["turn"] == ""
+
+    # Compacted in place: same id, no old one.
+    hermes.fire_hook(session.compacted, {"session_id": CHAT, "old_session_id": None, "kind": "k", "reason": "r",
+                                         "before_tokens": 2, "after_tokens": 1, "messages_removed": 1})
+    assert "linked to the board" in start(hermes, "t2")[0]["context"]
+
+
+def test_a_compaction_moves_the_board_to_the_new_chat_id(hermes):
+    start(hermes)
+    hermes.fire_hook(session.compacted, {"session_id": "20261114_100000_new", "old_session_id": CHAT, "kind": "k", "reason": "r",
+                                         "before_tokens": 2, "after_tokens": 1, "messages_removed": 1})
+    [told] = start(hermes, "t2", "20261114_100000_new")
+    assert "linked to the board" in told["context"] and hermes.services.events.emitted[-1][1]["chat"] == CHAT
 
 
 # ---------------------------------------------------------------- status from the linked chat
