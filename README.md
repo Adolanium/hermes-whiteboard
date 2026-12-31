@@ -44,7 +44,7 @@ A linked board also follows work that started in the chat. The board's chat butt
 hermes plugins install Adolanium/hermes-whiteboard
 ```
 
-A desktop plugin installed from the command line starts switched off. Open **Hermes Market › Plugins** (**Capabilities › Plugins** in the classic interface), find **Whiteboard**, and switch it on. Then choose **Whiteboard** in the sidebar.
+A desktop plugin installed from the command line starts switched off. Open **Hermes Market › Plugins** (**Capabilities › Plugins** in the classic interface), find **Whiteboard**, and switch it on. Then choose **Whiteboard** in the sidebar. It needs Hermes 1.1.0 or newer.
 
 ### More than one Hermes profile
 
@@ -126,6 +126,8 @@ node --test tests/i18n.test.mjs
 python -m pytest tests
 hermes plugins validate .
 ```
+
+The Python tests need Hermes 1.1.0 or newer in the same Python environment.
 
 The page is one hand-written, unminified file with no bundled third-party code. It uses only the Desktop SDK: no raw desktop bridge, no `eval`, no dynamic loading.
 

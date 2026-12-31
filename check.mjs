@@ -33,7 +33,7 @@ const problems = []
 const note = (label, detail) => problems.push(`${label}: ${detail}`)
 
 // 0. Size. Hermes Desktop reads a plugin.js of up to 16 MiB in full (since
-// 0.21.6; Whiteboard needs 0.22.6). Shells older than that stopped at 512 KiB.
+// 0.21.6; Whiteboard needs 1.1.0). Shells older than that stopped at 512 KiB.
 const PLUGIN_MAX_BYTES = 16 * 1024 * 1024
 const bytes = Buffer.byteLength(src, 'utf8')
 

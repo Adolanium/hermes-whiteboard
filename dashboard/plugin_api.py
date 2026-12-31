@@ -20,93 +20,111 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, HTTPException
 
 PLUGIN_DIR = Path(__file__).resolve().parent.parent
 
 
 def _load(name: str, filename: str):
-    module = sys.modules.get(name)
-    if module is None:
-        spec = importlib.util.spec_from_file_location(name, PLUGIN_DIR / filename)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
+    """Always from the file: Hermes runs this one again after an update."""
+    spec = importlib.util.spec_from_file_location(name, PLUGIN_DIR / filename)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
     return module
 
 
-def _store():
-    return _load("hermes_whiteboard_store", "store.py")
+store = _load("hermes_whiteboard_store", "store.py")
+picked = _load("hermes_whiteboard_picked", "picked.py")
+kanban = _load("hermes_whiteboard_kanban", "kanban.py")
+
+routes = APIRouter()
+# What Hermes hands build_router. Its ``services`` belong to the profile of the current request.
+_dashboard = None
 
 
-def _picked():
-    return _load("hermes_whiteboard_picked", "picked.py")
+class _Backend:
+    """Hermes mounts the router ``build_router`` returns."""
+
+    def build_router(self, dashboard):
+        global _dashboard
+        _dashboard = dashboard
+        return routes
 
 
-def _kanban():
-    return _load("hermes_whiteboard_kanban", "kanban.py")
+dashboard_backend = _Backend()
 
 
-router = APIRouter()
+def _data_dir() -> Path:
+    """The data folder of the profile this request is for."""
+    try:
+        path = _dashboard.services.data_dir
+    except RuntimeError as exc:  # the plugin is not switched on in that profile
+        raise HTTPException(404, str(exc)) from None
+    return store.make_data_dir(path)
 
 
-@router.get("/inbox")
+def _hermes_home() -> Path:
+    """That profile's Hermes home, which picked files may not be in."""
+    return _data_dir().parent.parent
+
+
+@routes.get("/inbox")
 def inbox() -> dict:
-    store = _store()
-    return {"entries": store.Inbox().list(), "follow": store.Follow().for_page()}
+    return {"entries": store.Inbox(_data_dir()).list(), "follow": store.Follow(_data_dir()).for_page()}
 
 
-@router.post("/links")
+@routes.post("/links")
 def links(body: dict = Body(...)) -> dict:
-    return {"stored": _store().Links().set(body.get("links"))}
+    return {"stored": store.Links(_data_dir()).set(body.get("links"))}
 
 
-@router.post("/inbox/{entry_id}/ack")
+@routes.post("/inbox/{entry_id}/ack")
 def ack(entry_id: str) -> dict:
-    return {"removed": _store().Inbox().ack(entry_id)}
+    return {"removed": store.Inbox(_data_dir()).ack(entry_id)}
 
 
-@router.post("/sharing")
+@routes.post("/sharing")
 def sharing(body: dict = Body(...)) -> dict:
-    boards = _store().Boards()
+    boards = store.Boards(_data_dir())
     boards.set_sharing(bool(body.get("on")))
     return boards.sharing()
 
 
-@router.put("/boards/{board_id}")
+@routes.put("/boards/{board_id}")
 def put_board(board_id: str, body: dict = Body(...)) -> dict:
-    boards = _store().Boards()
+    boards = store.Boards(_data_dir())
     if not boards.sharing()["on"] or str(body.get("id")) != board_id:
         return {"stored": False}
     return {"stored": boards.put(body)}
 
 
-@router.delete("/boards/{board_id}")
+@routes.delete("/boards/{board_id}")
 def delete_board(board_id: str) -> dict:
-    return {"removed": _store().Boards().remove(board_id)}
+    return {"removed": store.Boards(_data_dir()).remove(board_id)}
 
 
-@router.post("/boards/prune")
+@routes.post("/boards/prune")
 def prune(body: dict = Body(...)) -> dict:
     keep = body.get("keep") if isinstance(body.get("keep"), list) else []
-    return {"removed": _store().Boards().prune([str(k) for k in keep])}
+    return {"removed": store.Boards(_data_dir()).prune([str(k) for k in keep])}
 
 
-@router.post("/picked-file/write")
+@routes.post("/picked-file/write")
 def write_picked_file(body: dict = Body(...)) -> dict:
-    return _picked().write_text(body.get("path"), body.get("text"), _store().hermes_home())
+    return picked.write_text(body.get("path"), body.get("text"), _hermes_home())
 
 
-@router.get("/kanban/boards")
+@routes.get("/kanban/boards")
 def kanban_boards() -> dict:
-    return _kanban().boards()
+    return kanban.boards()
 
 
-@router.post("/kanban/cards")
+@routes.post("/kanban/cards")
 def kanban_cards(body: dict = Body(...)) -> dict:
-    return _kanban().create_cards(body.get("board"), body.get("cards"), start=body.get("start") is True)
+    return kanban.create_cards(body.get("board"), body.get("cards"), start=body.get("start") is True)
 
 
-@router.get("/kanban/board/{slug}")
+@routes.get("/kanban/board/{slug}")
 def kanban_board(slug: str) -> dict:
-    return _kanban().read_board(slug)
+    return kanban.read_board(slug)

@@ -16,7 +16,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 from pathlib import Path
@@ -27,21 +26,28 @@ _MAX_ALIASES = 200
 ENTRY_ID = re.compile(r"^w[0-9a-f]{12}$")
 _MAX_INBOX = 50
 
+_root: Path | None = None
+
+
+def use_data_dir(path: Path) -> None:
+    """Set the data folder when Hermes starts the plugin (``__init__.py``). Hermes loads a copy of this
+    package for each profile, so one folder per copy keeps their data apart. The page's backend is not
+    started that way: dashboard/plugin_api.py passes the folder in with every request."""
+    global _root
+    _root = path
+
+
+def make_data_dir(path: Path) -> Path:
+    # Not parents=True: that could bring back the home of a profile deleted while Hermes runs.
+    path.parent.mkdir(exist_ok=True)
+    path.mkdir(exist_ok=True)
+    return path
+
 
 def data_dir() -> Path:
-    try:
-        from plugins.plugin_storage import plugin_data_dir
-        return plugin_data_dir("whiteboard")
-    except Exception:
-        home = Path(os.environ.get("HERMES_HOME") or Path.home() / ".hermes")
-        path = home / "plugin-data" / "whiteboard"
-        path.mkdir(parents=True, exist_ok=True)
-        return path
-
-
-def hermes_home() -> Path:
-    """The Hermes home folder this plugin's data lives in."""
-    return data_dir().parent.parent
+    if _root is None:
+        raise RuntimeError("use_data_dir() has not been called")
+    return make_data_dir(_root)
 
 
 def _write_json(path: Path, value) -> None:

@@ -16,21 +16,25 @@ any chat:
 
 from __future__ import annotations
 
-from pathlib import Path
+from hermes_sdk import Plugin, SetupContext
 
-_SKILL = Path(__file__).resolve().parent / "skills" / "boards" / "SKILL.md"
+from .follow import declare_hooks, use_events
+from .store import use_data_dir
+from .tools import declare_tools
+
+plugin = Plugin()
+declare_tools(plugin)
+declare_hooks(plugin)
+plugin.skill(
+    "boards",
+    "skills/boards/SKILL.md",
+    description="Work with the person's Hermes Whiteboard boards from a chat: read a board, answer "
+                "questions about it, start a new board, and propose notes, groups or action items for "
+                "them to review.",
+)
 
 
-def register(ctx):
-    from .follow import register_hooks
-    from .tools import register_tools
-
-    register_tools(ctx)
-    register_hooks(ctx)
-    ctx.register_skill(
-        "boards",
-        _SKILL,
-        description="Work with the person's Hermes Whiteboard boards from a chat: read a board, answer "
-                    "questions about it, start a new board, and propose notes, groups or action items for "
-                    "them to review.",
-    )
+@plugin.setup
+def _setup(ctx: SetupContext) -> None:
+    use_data_dir(ctx.services.data_dir)
+    use_events(ctx.services.events.emit)

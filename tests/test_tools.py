@@ -3,10 +3,13 @@ to the page's inbox. They never write to a board."""
 
 import importlib.util
 import json
+import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from hermes_sdk.testing import TestHost
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -21,7 +24,7 @@ def _package():
     return sys.modules[name]
 
 
-_package()
+plugin = _package().plugin
 from hermes_whiteboard_under_test import kanban, picked, store, tools  # noqa: E402
 
 BOARD = {
@@ -39,8 +42,8 @@ BOARD = {
 
 
 @pytest.fixture(autouse=True)
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+def home(tmp_path):
+    store.use_data_dir(tmp_path / "plugin-data" / "whiteboard")
     boards = store.Boards()
     boards.set_sharing(True)
     boards.put(BOARD)
@@ -128,26 +131,20 @@ def test_markdown_export_writes_only_md_outside_hermes_home(tmp_path, home):
     outside = tmp_path.parent / f"{tmp_path.name}-out"
     outside.mkdir()
     target = outside / "retro.md"
-    assert picked.write_text(str(target), "# Q4 retro\n", store.hermes_home()) == {"ok": True, "path": str(target), "bytes": 11}
+    assert picked.write_text(str(target), "# Q4 retro\n", home) == {"ok": True, "path": str(target), "bytes": 11}
     assert target.read_text() == "# Q4 retro\n"
-    assert "only writes" in picked.write_text(str(outside / "run.sh"), "x", store.hermes_home())["error"]
-    assert picked.write_text(str(outside / "board.csv"), "a,b\n", store.hermes_home())["ok"] is True
-    assert "Hermes home" in picked.write_text(str(home / "notes.md"), "x", store.hermes_home())["error"]
-    assert picked.write_text("retro.md", "x", store.hermes_home())["ok"] is False
-    assert picked.write_text(str(outside / "missing" / "a.md"), "x", store.hermes_home())["ok"] is False
-    assert picked.write_text(str(target), None, store.hermes_home())["ok"] is False
+    assert "only writes" in picked.write_text(str(outside / "run.sh"), "x", home)["error"]
+    assert picked.write_text(str(outside / "board.csv"), "a,b\n", home)["ok"] is True
+    assert "Hermes home" in picked.write_text(str(home / "notes.md"), "x", home)["error"]
+    assert picked.write_text("retro.md", "x", home)["ok"] is False
+    assert picked.write_text(str(outside / "missing" / "a.md"), "x", home)["ok"] is False
+    assert picked.write_text(str(target), None, home)["ok"] is False
 
 
 def test_tools_register_with_the_toolset():
-    seen = []
-
-    class Ctx:
-        def register_tool(self, **kw):
-            seen.append((kw["name"], kw["toolset"]))
-
-    tools.register_tools(Ctx())
-    assert seen == [("whiteboard_list", "whiteboard"), ("whiteboard_read", "whiteboard"),
-                    ("whiteboard_propose", "whiteboard"), ("whiteboard_create", "whiteboard")]
+    assert [(tool.name, tool.toolset) for tool in plugin.tools] == [
+        ("whiteboard_list", "whiteboard"), ("whiteboard_read", "whiteboard"),
+        ("whiteboard_propose", "whiteboard"), ("whiteboard_create", "whiteboard")]
 
 
 # ---------------------------------------------------------------- a board linked to its chat
@@ -316,3 +313,149 @@ def test_the_kanban_command_is_run_without_a_shell(monkeypatch):
     assert kanban.boards() == {"ok": True, "boards": [], "current": ""}
     assert seen["command"] == ["/opt/hermes/bin/hermes", "kanban", "boards", "list", "--json"]
     assert "shell" not in seen["kwargs"] and seen["kwargs"]["timeout"] == kanban.TIMEOUT
+
+
+# ---------------------------------------------------------------- the plugin inside Hermes
+def test_the_model_is_offered_the_tools_as_written():
+    published = {tool.name: tool.schema for tool in plugin.tools}
+    written = (tools.LIST_SCHEMA, tools.READ_SCHEMA, tools.PROPOSE_SCHEMA, tools.CREATE_SCHEMA)
+    # The SDK spells out "nothing is required", which Hermes also adds before it sends a schema to a model.
+    assert published == {s["name"]: {"description": s["description"], "parameters": {"required": [], **s["parameters"]}} for s in written}
+
+
+def test_a_call_with_the_usual_slips_still_works():
+    """Hermes used to repair these before the plugin saw them. sdk_tools.py does it now."""
+    note = {"text": "Add a tip jar", "reason": "Missing", "colour": "red"}
+    sections = [{"title": "Fly in", "notes": [{"text": "Book", "action": True}, "Pack light"]}, {"title": "Old town"}]
+    with TestHost(plugin, plugin_id="whiteboard") as host:
+        boards = store.Boards()
+        boards.set_sharing(True)
+        boards.put(BOARD)
+        assert (host.services.data_dir / "sharing.json").exists()
+
+        for notes in ([note], note, json.dumps([note])):
+            answer = json.loads(host.call_tool("whiteboard_propose", {"board": "b1abc", "summary": "s", "notes": notes, "groups": None}))
+            assert answer["ok"] and answer["sent"]["notes"] == 1
+        for sent in (sections, json.dumps(sections)):
+            assert json.loads(host.call_tool("whiteboard_create", {"name": "Trip", "layout": "route", "sections": sent}))["ok"]
+        made = [entry["sections"][0]["notes"] for entry in inbox() if entry["kind"] == "board"]
+        assert [[n["text"] for n in notes] for notes in made] == [["Book", "Pack light"]] * 2
+
+
+def test_the_tools_never_fall_back_to_another_folder(tmp_path, monkeypatch):
+    """A folder without a sharing switch counts as shared, so the wrong one must be an error."""
+    monkeypatch.setattr(store, "_root", None)
+    with pytest.raises(RuntimeError):
+        tools.whiteboard_list({})
+    gone = tmp_path / "deleted-profile"
+    store.use_data_dir(gone / "plugin-data" / "whiteboard")
+    with pytest.raises(FileNotFoundError):
+        tools.whiteboard_list({})
+    assert not gone.exists()
+
+
+def _page(folder=ROOT / "dashboard"):
+    """The page's backend as Hermes loads it: on its own, without starting the plugin."""
+    spec = importlib.util.spec_from_file_location("hermes_whiteboard_page_under_test", folder / "plugin_api.py")
+    page = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(page)
+    return page
+
+
+def _serve(page, home):
+    """Requests from the profile at ``home`` come next."""
+    page.dashboard_backend.build_router(SimpleNamespace(services=SimpleNamespace(data_dir=home / "plugin-data" / "whiteboard")))
+
+
+def test_the_page_and_the_tools_share_one_folder_and_one_switch(home):
+    page = _page()
+    _serve(page, home)
+    assert page.put_board("new1", {**BOARD, "id": "new1"}) == {"stored": True}
+    assert {b["board"] for b in call(tools.whiteboard_list)["boards"]} == {"b1abc", "new1"}
+
+    assert page.sharing({"on": False})["on"] is False
+    assert "Chat access is off" in call(tools.whiteboard_list)["error"]
+    assert page.put_board("new1", {**BOARD, "id": "new1"}) == {"stored": False}
+
+    # Another profile's request, answered by the same process.
+    other = home / "profiles" / "work"
+    other.mkdir(parents=True)
+    _serve(page, other)
+    page.sharing({"on": True})
+    assert page.put_board("new2", {**BOARD, "id": "new2"}) == {"stored": True}
+    assert (other / "plugin-data" / "whiteboard" / "boards" / "new2.json").exists()
+    assert "Chat access is off" in call(tools.whiteboard_list)["error"]
+
+
+@pytest.fixture
+def profiles(tmp_path, monkeypatch):
+    """One Hermes process with the plugin switched on in two profiles: their homes, and a way to work as one."""
+    # `python -m pytest` puts this repository first, where tools.py would hide Hermes' own package `tools`.
+    monkeypatch.setattr(sys, "path", [entry for entry in sys.path if Path(entry).resolve() != ROOT])
+    from agent.runtime_scope import bind_state, scope_for_profile
+    from hermes_cli.plugins import get_plugin_manager
+
+    def in_profile(home, work, *args, **kwargs):
+        with bind_state(scope_for_profile(home)):
+            return work(*args, **kwargs)
+
+    homes = tmp_path / "hermes", tmp_path / "hermes" / "profiles" / "work"
+    monkeypatch.setenv("HERMES_HOME", str(homes[0]))
+    for home in homes:
+        shutil.copytree(ROOT, home / "plugins" / "whiteboard", ignore=shutil.ignore_patterns(".git", "desktop*", "docs", "tests"))
+        (home / "config.yaml").write_text("plugins:\n  enabled: [whiteboard]\n")
+        in_profile(home, lambda: get_plugin_manager().discover_and_load())
+    return homes, in_profile
+
+
+def test_two_profiles_in_one_process_keep_their_own_boards(profiles):
+    """One Hermes process can serve several profiles. Each has its own folder and its own switch."""
+    from hermes_cli.plugins import invoke_hook
+    from tools.registry import registry
+
+    (first, second), in_profile = profiles
+
+    def create(home, name):
+        return json.loads(in_profile(home, registry.dispatch, "whiteboard_create", {
+            "name": name, "layout": "route", "sections": [{"title": "a"}, {"title": "b"}]}))
+
+    folders = [home / "plugin-data" / "whiteboard" for home in (first, second)]
+    for home in (first, second, first):
+        assert create(home, home.name)["ok"]
+    assert [[entry["name"] for entry in store.Inbox(folder).list()] for folder in folders] == [["hermes", "hermes"], ["work"]]
+
+    # The same chat id in both, linked to a board in the second only.
+    store.Links(folders[1]).set({"b1abc": "chat1"})
+    for home in (first, second):
+        in_profile(home, invoke_hook, "pre_llm_call", session_id="chat1", turn_id="t1", user_message="hi", conversation_history=[],
+                   is_first_turn=True, model="m", platform="tui")
+    assert [list(store.Follow(folder).read()["chats"]) for folder in folders] == [[], ["chat1"]]
+
+    store.Boards(folders[1]).set_sharing(False)
+    assert "Chat access is off" in create(second, "blocked")["error"]
+    assert create(first, "still on")["ok"]
+
+
+def test_hermes_serves_the_page_from_the_profile_that_asks(profiles):
+    from fastapi import HTTPException
+    from hermes_cli.plugin_events import dashboard_router
+    from hermes_cli.plugin_sdk.dashboard import LocalDashboard
+
+    homes, in_profile = profiles
+    for home in homes:
+        folder = home / "plugins" / "whiteboard" / "dashboard"
+        page = _page(folder)
+        dashboard_router(page, "whiteboard", LocalDashboard("whiteboard", folder))
+        assert in_profile(home, page.inbox)["entries"] == []
+        store.Inbox(home / "plugin-data" / "whiteboard").put({"id": "w0123456789ab"})
+        assert in_profile(home, page.inbox)["entries"] == [{"id": "w0123456789ab"}]
+        # Switched off in that profile.
+        (home / "config.yaml").write_text("plugins:\n  enabled: []\n")
+        with pytest.raises(HTTPException, match="not active in this profile") as refused:
+            in_profile(home, page.inbox)
+        assert refused.value.status_code == 404
+
+
+def test_the_page_runs_the_files_of_an_update():
+    """Hermes runs plugin_api.py again after an update, in the same process."""
+    assert _page().store is not _page().store
